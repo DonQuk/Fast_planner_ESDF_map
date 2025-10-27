@@ -65,7 +65,6 @@ void SDFMap::initMap(rclcpp::Node::SharedPtr node) {
   node->declare_parameter<double>("raycasting_truncation.max_ray_length", 0.5);
   node->declare_parameter<double>("raycasting_truncation.virtual_ceil_height", 0.5);
 
-  node->declare_parameter<double>("visualization.esdf_slice_height", 0.5);
   node->declare_parameter<double>("visualization.visualization_truncate_height", 0.5);
   node->declare_parameter<bool>("visualization.show_occ_time", false);
   node->declare_parameter<bool>("visualization.show_esdf_time", false);
@@ -112,7 +111,6 @@ void SDFMap::initMap(rclcpp::Node::SharedPtr node) {
   node->get_parameter_or("raycasting_truncation.max_ray_length", mp_.max_ray_length_, -0.1);
   node->get_parameter_or("raycasting_truncation.virtual_ceil_height", mp_.virtual_ceil_height_, -0.1);
 
-  node->get_parameter_or("visualization.esdf_slice_height", mp_.esdf_slice_height_, -0.1);
   node->get_parameter_or("visualization.visualization_truncate_height", mp_.visualization_truncate_height_, -0.1);
   node->get_parameter_or("visualization.show_occ_time", mp_.show_occ_time_, false);
   node->get_parameter_or("visualization.show_esdf_time", mp_.show_esdf_time_, false);
@@ -1198,21 +1196,21 @@ void SDFMap::publishESDF() {
   boundIndex(max_cut);
 
   for (int x = min_cut(0); x <= max_cut(0); ++x)
-    for (int y = min_cut(1); y <= max_cut(1); ++y) {
+    for (int y = min_cut(1); y <= max_cut(1); ++y)
+      for(int z = min_cut(2); z <= max_cut(2); ++z){
+        if(md_.occupancy_buffer_inflate_[toAddress(x,y,z)] == 0) continue;
 
-      Eigen::Vector3d pos;
-      indexToPos(Eigen::Vector3i(x, y, 1), pos);
-      pos(2) = mp_.esdf_slice_height_;
+        Eigen::Vector3d pos;
+        indexToPos(Eigen::Vector3i(x, y, z), pos);
+        if(pos(2) > mp_.visualization_truncate_height_) continue;
+        dist = getDistance(pos);
+        dist = std::min(dist, max_dist);
+        dist = std::max(dist, min_dist);
 
-      dist = getDistance(pos);
-      dist = std::min(dist, max_dist);
-      dist = std::max(dist, min_dist);
-
-      pt.x = pos(0);
-      pt.y = pos(1);
-      pt.z = -0.2;
-      pt.intensity = (dist - min_dist) / (max_dist - min_dist);
-      cloud.push_back(pt);
+        pt.x = pos(0);
+        pt.y = pos(1);
+        pt.z = pos(2);
+        cloud.push_back(pt);
     }
 
   cloud.width = cloud.points.size();
